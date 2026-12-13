@@ -1,0 +1,28 @@
+- name: Test 1 - Verification des conteneurs docker si actifs (pas de crash loop)
+  shell: docker compose ps --format json
+  args:
+    chdir: "/opt/{{ app_name }}"
+  register: compose_status
+  failed_when: "'running' not in compose_status.stdout"
+
+- name: Test 2 - Vericication de la communication entre django et la base de données
+  shell: docker compose exec -T  backend python manage.py check --database default
+  args:
+      chdir:  "/opt/{{ app_name }}"
+  register: db_check
+  failed_when: db_check.rc  != 0
+
+- name: Test 3 - Test de la reponse HTTP du Backed (Gunicorn / Port 8000)
+  uri:
+    url: "http://127.0.0.1:8000/admin"
+    method: GET
+    status_code: [200, 301, 302]
+  register: backen_http
+
+- name : Test 4 - Test de la reponse HTTP du Frontend / Nginx (Port 5000 ou 80)
+  uri:
+    url: "http://127.0.0.1:5000/"
+    method: GET
+    status_code: 200
+  register: frontend_http
+

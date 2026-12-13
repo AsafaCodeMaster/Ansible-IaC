@@ -1,0 +1,8 @@
+---
+# Playbook dns-deploy.yml : Deploiement initial ou mise a jour de la configuration BIND9
+
+- name: Configurer et demarrer le service DNS sur la machine cible
+  hosts: "{{ target_host }}"
+  become: yes
+  roles:
+    - role: 61-bind9-configure

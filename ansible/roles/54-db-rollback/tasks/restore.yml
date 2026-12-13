@@ -1,0 +1,53 @@
+---
+- name: Déterminer le fichier de sauvegarde PostgreSQL à restaurer pour {{ app_name }}
+  ansible.builtin.set_fact:
+    fichier_sauvegarde_cible: >-
+      {{
+        db_backup_file
+        if (db_backup_file is defined and db_backup_file | length > 0)
+        else (app_cfg.services.db.backup_dir ~ '/latest-' ~ apps_secrets[app_name].db_name ~ '.dump')
+      }}
+
+- name: Vérifier que le fichier de sauvegarde existe et n'est pas vide
+  ansible.builtin.stat:
+    path: "{{ fichier_sauvegarde_cible }}"
+  register: etat_sauvegarde
+  become: true
+
+- name: Bloquer la restauration si le fichier de sauvegarde est introuvable ou vide
+  ansible.builtin.assert:
+    that:
+      - etat_sauvegarde.stat.exists
+      - etat_sauvegarde.stat.size > 0
+    fail_msg: "Fichier de sauvegarde introuvable ou vide sur la cible : {{ fichier_sauvegarde_cible }}"
+
+- name: Arrêter le service {{ app_cfg.services.db.backend_service }} avant la restauration
+  ansible.builtin.shell: |
+    set -euo pipefail
+    docker stop "{{ pg_cfg.backend_container }}"
+  args:
+    executable: /bin/bash
+  become: true
+
+- name: Restaurer la base PostgreSQL {{ apps_secrets[app_name].db_name }} depuis {{ fichier_sauvegarde_cible }}
+  ansible.builtin.shell: |
+    set -euo pipefail
+    cat "{{ fichier_sauvegarde_cible }}" | docker exec -i -e PGPASSWORD="{{ apps_secrets[app_name].db_password }}" "{{ app_cfg.services.db.container }}" \
+      pg_restore -U "{{ apps_secrets[app_name].db_user }}" -d "{{ apps_secrets[app_name].db_name }}" --clean --if-exists --no-owner --no-privileges
+  args:
+    executable: /bin/bash
+  become: true
+  no_log: true
+  changed_when: true
+
+- name: Redémarrer le service {{ app_cfg.services.db.backend_service }} après la restauration
+  ansible.builtin.shell: |
+    set -euo pipefail
+    docker start "{{ pg_cfg.backend_container }}"
+  args:
+    executable: /bin/bash
+  become: true
+
+- name: Afficher la confirmation de restauration PostgreSQL
+  ansible.builtin.debug:
+    msg: "Base '{{ apps_secrets[app_name].db_name }}' restaurée pour {{ app_name }} depuis {{ fichier_sauvegarde_cible }}."

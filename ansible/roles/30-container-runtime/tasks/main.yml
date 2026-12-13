@@ -1,0 +1,50 @@
+- name: Installer les prerequis pour les depots Docker
+  apt:
+    name:
+      - ca-certificates
+      - gnupg
+      - lsb-release
+    state: present
+    update_cache: yes
+
+- name: Creation du repertoire pour la clé GPG de Docker
+  file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: '0755'
+
+- name: Telechargement et ajout de la clé GPG officielle de docker
+  shell: |
+   curl -fsSL https://download.docker.com/linux/debian/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+  args:
+    creates: /etc/apt/keyrings/docker.gpg
+
+- name: Configuration du depot officiel de Docker
+  copy:
+    dest: /etc/apt/sources.list.d/docker.list
+    content:  |
+      deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/debian {{ ansible_distribution_release }} stable
+- name: mise a jour de l'index APT avec le depot Docker
+  apt:
+    update_cache: yes
+
+- name: Installation de Docker Engine , Containerd et Docker compose
+  apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-compose-plugin
+    state: present
+
+- name: S'assurer que le service Docker est actif et activé au démarage
+  service:
+    name: docker
+    state: started
+    enabled: yes
+
+- name: Ajout de l'utilisateur courant au groupe docker
+  user:
+    name: "{{ ansible_user }}"
+    groups: docker
+    append: yes

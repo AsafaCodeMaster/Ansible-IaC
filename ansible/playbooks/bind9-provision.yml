@@ -1,0 +1,10 @@
+---
+# Playbook dns-provision.yml : Provisionnement de base, securite et installation BIND9
+
+- name: Provisionner le service DNS sur la machine cible
+  hosts: "{{ target_host }}"
+  become: true
+  roles:
+    - role: 10-system-base
+    - role: 20-security-hardening
+    - role: 60-bind9-install

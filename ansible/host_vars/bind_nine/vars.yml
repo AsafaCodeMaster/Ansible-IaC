@@ -1,0 +1,25 @@
+---
+dns_ports:
+  - 53
+dns_domain: "apmf.local"
+dns_network_prefix: "192.168.56"
+dns_reverse_network_prefix: "56.168.192"
+dns_reverse_zone: "{{ dns_reverse_network_prefix }}.in-addr.arpa"
+dns_server_ip: "{{ dns_network_prefix }}.20"
+dns_server_hostname: "ns1"
+dns_forwarders:
+  - "1.1.1.1"
+  - "8.8.8.8"
+dns_allowed_networks:
+  - "127.0.0.0/8"
+  - "{{ dns_network_prefix }}.0/24"
+dns_zone_serial: 2026120601
+dns_records:
+  - name: "ns1"
+    type: "A"
+    value: "{{ dns_network_prefix }}.20"
+    ptr: "20"
+  - name: "gestion-projet"
+    type: "A"
+    value: "{{ dns_network_prefix }}.10"
+    ptr: "10"

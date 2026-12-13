@@ -1,0 +1,48 @@
+- name: Audit - Verification de l'etat du service docker
+  service:
+    name: docker
+    state: started
+  register: docker_status
+  ignore_errors: yes
+
+- name: Audit - Afiichage du statut de docker
+  debug:
+    msg: "Service docker : {{ 'ACTIF et OPERATIONNEL' if docker_status.status.ActiveState == 'active' else 'INACTIF ou ERREUR' }}"
+
+- name: Verification de la version de docker compose disponible
+  command: docker compose version
+  register: compose_version
+  changed_when: false
+  ignore_errors: yes
+
+- name: Audit - Verification de l'etat du pare-fer UFW
+  command: ufw status
+  register: ufw_status
+  changed_when: false
+  ignore_errors: yes
+
+- name: Audit - Affichage des regles et l'etat du pare-feu UFW
+  debug:
+    msg: "{{ ufw_status.stdout_lines }}"
+
+- name: Audit - Verification de l'espace disque disponible
+  shell: df -h / /mnt/data/db 2>/dev/null || df -h /
+  register: disk_space
+  changed_when: false
+
+- name: Audit - Affichage de l'etat du stockage
+  debug:
+    msg: "{{ disk_space.stdout_lines  }}"
+
+- name: Audit - Verification de la presence de repertoires de travail et de persistance
+  stat:
+    path: "{{ item }}"
+  register: path_checks
+  loop:
+    - "/opt/{{ app_name }}"
+    - /mnt/data/db
+
+- name: Audit - Affichage de la conformite des chemins requis
+  debug:
+    msg: "chemin {{ item.item }} -> Present : {{ item.stat.exists }}"
+  loop: "{{ path_checks.results }}"

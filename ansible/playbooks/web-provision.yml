@@ -1,0 +1,9 @@
+- name: Application des roles de bases et du durcissement a tous les VMs
+  hosts: "{{ target_host | default('web_service')}}"
+  become: yes
+
+  roles:
+    - 10-system-base
+    - 20-security-hardening
+    - 30-container-runtime
+    - 40-project-workspace

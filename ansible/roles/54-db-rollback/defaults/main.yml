@@ -1,0 +1,5 @@
+---
+db_mode: backup                 # backup | restore
+db_backup_file: ""              # required or defaults to latest when restoring
+db_backup_root: "/var/backups"
+db_stop_app_service: true

@@ -1,0 +1,2 @@
+health_check_retries: 6
+health_check_delay: 5

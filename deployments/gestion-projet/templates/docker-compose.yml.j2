@@ -1,0 +1,50 @@
+networks:
+  web-tier:
+    driver: bridge
+
+services:
+  # --- DATABASE SERVICE ---
+  db:
+    image: postgres:15-alpine
+    container_name: "{{ app_name }}-postgres"
+    restart: always
+    environment:
+      POSTGRES_DB: "{{ apps_secrets[app_name].db_name }}"
+      POSTGRES_USER: "{{ apps_secrets[app_name].db_user }}"
+      POSTGRES_PASSWORD: "{{ apps_secrets[app_name].db_password }}"
+    volumes:
+      - /mnt/data/db/database-{{ app_name }}:/var/lib/postgresql/data
+    networks:
+      - web-tier
+
+  # --- BACKEND SERVICE (DJANGO) ---
+  backend:
+    image: "{{ services.backend.image }}:{{ services.backend.version }}"
+    container_name: "{{ app_name }}-backend"
+    restart: always
+    env_file:
+      - .env
+    depends_on:
+      - db
+    # Automatically apply migrations and seed data on startup before launching Gunicorn
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py seed_roles &&
+             python manage.py seed_permissions &&
+             gunicorn core_backend.wsgi:application --bind 0.0.0.0:8000 --workers 3"
+    ports:
+      - "{{ services.backend.port }}:8000"
+    networks:
+      - web-tier
+
+  # --- FRONTEND SERVICE (VITE + NGINX) ---
+  frontend:
+    image: "{{ services.frontend.image }}:{{ services.frontend.version }}"
+    container_name: "{{ app_name }}-frontend"
+    restart: always
+    ports:
+      - "{{ services.frontend.port }}:80"  # Exposes frontend dynamically
+    depends_on:
+      - backend
+    networks:
+      - web-tier

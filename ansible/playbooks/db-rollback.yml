@@ -1,0 +1,5 @@
+---
+- name: Sauvegarde ou restauration manuelle PostgreSQL par hôte cible
+  hosts: "{{ target_host }}"
+  roles:
+    - role: 54-db-rollback

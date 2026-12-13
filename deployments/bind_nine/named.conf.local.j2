@@ -1,0 +1,11 @@
+// Declaration des zones locales gerees par Ansible
+
+zone "{{ dns_domain }}" {
+    type master;
+    file "/etc/bind/zones/db.{{ dns_domain }}";
+};
+
+zone "{{ dns_reverse_zone }}" {
+    type master;
+    file "/etc/bind/zones/db.{{ dns_reverse_zone }}";
+};

@@ -1,0 +1,78 @@
+---
+- name: Initialiser la liste des services en échec pour {{ app_name }}
+  ansible.builtin.set_fact:
+    failed_services: []
+
+- name: Récupérer l'état des conteneurs de l'application {{ app_name }}
+  ansible.builtin.shell:
+    cmd: docker compose ps --format json
+    chdir: "/opt/{{ app_name }}"
+  register: compose_ps_raw
+  changed_when: false
+  become: yes
+
+- name: Parser la liste des conteneurs depuis la sortie JSON de Docker Compose
+  ansible.builtin.set_fact:
+    compose_containers: "{{ compose_ps_raw.stdout_lines | map('from_json') | list }}"
+
+- name: Vérifier qu'au moins un conteneur tourne pour {{ app_name }}
+  ansible.builtin.assert:
+    that:
+      - compose_containers is defined
+      - compose_containers | length > 0
+    fail_msg: "Aucun conteneur trouvé pour l'application '{{ app_name }}' dans /opt/{{ app_name }}."
+
+- name: Vérifier que chaque conteneur est en cours d'exécution et sain (running / healthy)
+  ansible.builtin.set_fact:
+    failed_services: "{{ failed_services + [svc_name] }}"
+  vars:
+    svc_name: "{{ (item.Service | default(item.service | default(item.Name | default(item.name)))) }}"
+    is_healthy: >-
+      {{
+        (item.State | default(item.state | default(''))) == 'running'
+        and (item.Health | default(item.health | default('healthy'))) in ['healthy', 'none', '']
+      }}
+  loop: "{{ compose_containers }}"
+  loop_control:
+    label: "{{ item.Name | default(item.name) }}"
+  when:
+    - not (is_healthy | bool)
+    - svc_name not in failed_services
+
+- name: Vérifier la réponse HTTP locale des services exposés de {{ app_name }}
+  ansible.builtin.uri:
+    url: "http://{{ ansible_host | default(inventory_hostname) }}:{{ item.value.port }}{{ item.value.health_endpoints | default('/') }}"
+    method: GET
+    status_code: [200, 204, 301, 302]
+  register: http_probe
+  retries: "{{ health_check_retries | default(6) }}"
+  delay: "{{ health_check_delay | default(5) }}"
+  until: http_probe.status is defined and http_probe.status in [200, 204, 301, 302]
+  ignore_errors: true
+  loop: "{{ (services | default({})) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when:
+    - services is defined
+    - item.value.port is defined
+    - (item.value.health_endpoints | default('')) | length > 0
+
+- name: Enregistrer les services dont le contrôle HTTP a échoué
+  ansible.builtin.set_fact:
+    failed_services: "{{ failed_services + [item.item.key] }}"
+  loop: "{{ http_probe.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.key | default('unknown') }}"
+  when:
+    - item.skipped is not defined or not item.skipped
+    - item.failed | default(false)
+    - (item.item.key | default('')) not in failed_services
+
+- name: Échouer le contrôle de santé si au moins un service est défaillant
+  ansible.builtin.fail:
+    msg: "Services en échec pour '{{ app_name }}': {{ failed_services | join(', ') }}."
+  when: (failed_services | length) > 0
+
+- name: Confirmer que l'état des conteneurs de {{ app_name }} est sain (aucun rollback ni promotion automatique)
+  ansible.builtin.debug:
+    msg: "Les conteneurs de {{ app_name }} sont sains. Aucun rollback et aucune promotion automatique effectués."

@@ -1,0 +1,12 @@
+{
+  "runners": [
+    {
+      "owner": "asafacodemaster",
+      "repo": "APMF-Gestion-de-Projet-Back"
+    },
+    {
+      "owner": "asafacodemaster",
+      "repo": "APMF-Gestion-de-Projet-Front"
+    }
+  ]
+}

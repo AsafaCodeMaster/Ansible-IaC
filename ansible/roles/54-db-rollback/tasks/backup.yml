@@ -1,0 +1,40 @@
+---
+- name: Créer le répertoire de sauvegarde pour {{ app_name }}
+  ansible.builtin.file:
+    path: "{{ app_cfg.services.db.backup_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0750"
+  become: true
+
+- name: Définir les chemins de sauvegarde PostgreSQL pour {{ app_name }}
+  ansible.builtin.set_fact:
+    backup_timestamp: "{{ ansible_date_time.iso8601_basic_short }}"
+    dump_path: "{{ app_cfg.services.db.backup_dir }}/{{ apps_secrets[app_name].db_name }}-{{ ansible_date_time.iso8601_basic_short }}.dump"
+    latest_dump_path: "{{ app_cfg.services.db.backup_dir }}/latest-{{ apps_secrets[app_name].db_name }}.dump"
+
+- name: Exécuter pg_dump dans le conteneur {{ app_cfg.services.db.container }}
+  ansible.builtin.shell: |
+    set -euo pipefail
+    docker exec -i -e PGPASSWORD="{{ apps_secrets[app_name].db_password }}" "{{ app_cfg.services.db.container }}" \
+      pg_dump -U "{{ apps_secrets[app_name].db_user }}" -d "{{ apps_secrets[app_name].db_name }}" -Fc > "{{ dump_path }}"
+    cp -f "{{ dump_path }}" "{{ latest_dump_path }}"
+  args:
+    executable: /bin/bash
+  become: true
+  no_log: false
+  changed_when: true
+
+- name: Supprimer les anciennes sauvegardes et conserver les 5 plus récentes
+  ansible.builtin.shell: |
+    set -euo pipefail
+    ls -1t "{{ app_cfg.services.db.backup_dir }}/{{ apps_secrets[app_name].db_name }}"-*.dump 2>/dev/null | tail -n +6 | xargs -r rm -f
+  args:
+    executable: /bin/bash
+  become: true
+  changed_when: true
+
+- name: Afficher le chemin de la sauvegarde créée
+  ansible.builtin.debug:
+    msg: "Sauvegarde PostgreSQL créée pour {{ app_name }} : {{ dump_path }}"

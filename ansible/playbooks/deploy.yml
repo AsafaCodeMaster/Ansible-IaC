@@ -1,0 +1,29 @@
+- name: Exécution du déploiement et du contrôle de santé pour {{ app_name | default('gestion_projet') }}
+  hosts: "{{ target_host | default('web_service') }}"
+  become: yes
+  vars_files:
+    - "{{ mgmt_deployments_dir }}/{{ app_name }}/config.yml"
+
+  tasks:
+    - name: Déployer l'application via le rôle 50-app-deployment
+      ansible.builtin.include_role:
+        name: 50-app-deployment
+
+    - name: Vérifier la santé des conteneurs après déploiement
+      block:
+        - name: Exécuter le rôle 52-container-health-check
+          ansible.builtin.include_role:
+            name: 52-container-health-check
+      rescue:
+        - name: Signaler l'échec du contrôle de santé et lancer le rollback
+          ansible.builtin.debug:
+            msg: "Échec du contrôle de santé pour {{ app_name }}. Lancement du rollback."
+
+        - name: Exécuter le rollback de l'application
+          ansible.builtin.include_role:
+            name: 53-rollback
+          when: run_rollback_on_fail | default(true) | bool
+
+        - name: Faire échouer le playbook après rollback pour signaler l'échec au pipeline
+          ansible.builtin.fail:
+            msg: "Le déploiement de {{ app_name }} a échoué au contrôle de santé ; rollback effectué."

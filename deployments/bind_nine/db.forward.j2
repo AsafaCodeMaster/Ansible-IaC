@@ -1,0 +1,16 @@
+; Fichier de zone directe pour {{ dns_domain }}
+$TTL 3600
+@   IN  SOA {{ dns_server_hostname }}.{{ dns_domain }}. admin.{{ dns_domain }}. (
+            {{ dns_zone_serial }} ; Serial
+            3600       ; Refresh
+            900        ; Retry
+            604800     ; Expire
+            86400 )    ; Minimum TTL
+
+; Serveur de noms principal
+@   IN  NS  {{ dns_server_hostname }}.{{ dns_domain }}.
+
+; Enregistrements de la zone
+{% for rec in dns_records %}
+{{ "%-20s" | format(rec.name) }} IN  {{ "%-6s" | format(rec.type) }} {{ rec.value }}
+{% endfor %}

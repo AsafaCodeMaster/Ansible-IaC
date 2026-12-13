@@ -1,0 +1,62 @@
+- name: Chargement de la configuration applicative depuis config.yml
+  include_vars:
+    file: "{{ mgmt_deployments_dir }}/{{ app_name }}/config.yml"
+
+- name: Verification du repertoire de destination sur la VM {{ app_name }}
+  file:
+    path: "/opt/{{ app_name }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: '0755'
+
+- name: Générer le fichier docker-compose.yml depuis le template
+  template:
+    src: "{{ mgmt_deployments_dir }}/{{ app_name }}/templates/docker-compose.yml.j2"
+    dest: "/opt/{{ app_name }}/docker-compose.yml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: '0600'
+  become: yes
+
+- name: Générer et pousser le fichier .env sécurisé depuis le template de la machine de gestion
+  template:
+    src: "{{ mgmt_deployments_dir }}/{{ app_name }}/templates/.env.j2"
+    dest: "/opt/{{ app_name }}/.env"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: '0600'
+  become: yes
+
+- name: Telechargement des dernieres images definies dans le compose pour {{ app_name }} (pull)
+  community.docker.docker_compose_v2:
+    project_src: "/opt/{{ app_name }}"
+    pull: always
+  become: yes
+
+- name: Demarrage ou mise a jour des conteneurs avec docker compose pour {{ app_name }} (up)
+  community.docker.docker_compose_v2:
+    project_src:  "/opt/{{ app_name }}"
+    state: present
+  become: yes
+
+- name: Attendre que le backend soit totalement opérationnel
+  pause:
+    seconds: 10
+
+- name: Synchroniser le superutilisateur et les rôles via init_admin.py (Ansible)
+  shell: |
+    docker compose exec -T backend python init_admin.py
+  args:
+    chdir: "/opt/{{ app_name }}"
+  environment:
+    DJANGO_SUPERUSER_USERNAME: "{{ apps_secrets[app_name].superuser_username }}"
+    DJANGO_SUPERUSER_EMAIL: "{{ apps_secrets[app_name].superuser_email }}"
+    DJANGO_SUPERUSER_PASSWORD: "{{ apps_secrets[app_name].superuser_password }}"
+  register: admin_init_output
+  changed_when: "'créé' in admin_init_output.stdout"
+  become: yes
+
+- name: Afficher le résultat de l'initialisation admin
+  debug:
+    msg: "{{ admin_init_output.stdout_lines }}"

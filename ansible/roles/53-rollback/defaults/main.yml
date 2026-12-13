@@ -1,0 +1,7 @@
+---
+# Service à restaurer. Vide = tous les services présents dans config.yml
+rollback_service: ""
+
+# Fichier de configuration de l'application, sur le noeud de gestion.
+# HOME est celui du compte qui exécute Ansible (le script rollback.sh le fixe).
+rollback_config_path: "{{ lookup('env', 'HOME') }}/deployments/{{ app_name }}/config.yml"

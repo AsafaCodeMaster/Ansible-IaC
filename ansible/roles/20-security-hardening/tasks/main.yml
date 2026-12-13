@@ -1,0 +1,44 @@
+- name: Configuration de UFW
+  ufw:
+    direction: "{{ item.direction }}"
+    policy: "{{ item.policy }}"
+  loop:
+    - { direction: 'incoming', policy: 'deny' }
+    - { direction: 'outgoing', policy: 'allow' }
+
+- name: Permettre l'accée SSH administrative au port 22
+  ufw:
+    rule: allow
+    port: '22'
+    proto: tcp
+
+- name: Autoriser les ports reseau definis pour le service ou l'application
+  ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: "{{ dns_ports | default(app_ports | default([])) }}"
+  when: >
+    (dns_ports is defined and dns_ports | length > 0) or
+    (app_ports is defined and app_ports | length > 0)
+  become: true
+
+- name: Activation du pare-feu ufw
+  ufw:
+    state: enabled
+
+- name: Securisation de la configuration SSH - desactivation du Login en root
+  lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PermitRootLogin'
+    line: 'PermitRootLogin no'
+    state: present
+  notify: Restart SSH
+
+- name: Securisation de la configuration SSH - desactivation de l'authentification par mot de passe
+  lineinfile:
+    path: /etc/ssh/ssh_config
+    regexp: '^#?PasswordAuthentication'
+    line: 'PasswordAuthentication no'
+    state: present
+  notify: Restart SSH

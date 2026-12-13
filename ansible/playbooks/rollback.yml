@@ -1,0 +1,5 @@
+---
+- name: Rollback d'une application
+  hosts: "{{ target_host }}"
+  roles:
+    - 53-rollback

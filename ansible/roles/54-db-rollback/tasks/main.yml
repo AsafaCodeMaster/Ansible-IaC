@@ -1,0 +1,48 @@
+---
+- name: Vérifier que app_name est défini dans l'inventaire pour {{ inventory_hostname }}
+  ansible.builtin.assert:
+    that:
+      - app_name is defined
+      - app_name | length > 0
+    fail_msg: "La variable app_name doit être définie dans l'inventaire pour '{{ inventory_hostname }}'."
+
+- name: Charger la configuration de l'application {{ app_name }}
+  ansible.builtin.include_vars:
+    file: "{{ mgmt_deployments_dir }}/{{ app_name }}/config.yml"
+    name: app_cfg
+
+- name: Vérifier que les paramètres db sont présents dans config.yml et apps_secrets
+  ansible.builtin.assert:
+    that:
+      - app_cfg.services.db is defined
+      - app_cfg.services.db.container is defined and app_cfg.services.db.container | length > 0
+      - app_cfg.services.db.port is defined
+      - app_cfg.services.db.backup_dir is defined and app_cfg.services.db.backup_dir | length > 0
+      - apps_secrets is defined
+      - app_name in apps_secrets
+      - apps_secrets[app_name].db_name is defined and apps_secrets[app_name].db_name | length > 0
+      - apps_secrets[app_name].db_user is defined and apps_secrets[app_name].db_user | length > 0
+      - apps_secrets[app_name].db_password is defined and apps_secrets[app_name].db_password | length > 0
+    fail_msg: >
+      Paramètres manquants pour '{{ app_name }}'. Vérifiez db (container, port, backup_dir, backend_service)
+      dans config.yml et apps_secrets[{{ app_name }}] (db_name, db_user, db_password).
+
+- name: Construire la configuration PostgreSQL à partir de config.yml et apps_secrets
+  ansible.builtin.set_fact:
+    pg_cfg:
+      db_name: "{{ apps_secrets[app_name].db_name }}"
+      db_user: "{{ apps_secrets[app_name].db_user }}"
+      db_password: "{{ apps_secrets[app_name].db_password }}"
+      db_container: "{{ app_cfg.services.db.container }}"
+      db_port: "{{ app_cfg.services.db.port }}"
+      backup_dir: "{{ app_cfg.services.db.backup_dir }}"
+      backend_container: "{{ app_name }}-backend"
+  no_log: true
+
+- name: Exécuter la sauvegarde manuelle PostgreSQL
+  ansible.builtin.include_tasks: backup.yml
+  when: (db_mode | default('backup')) == 'backup'
+
+- name: Exécuter la restauration manuelle PostgreSQL
+  ansible.builtin.include_tasks: restore.yml
+  when: (db_mode | default('backup')) == 'restore'

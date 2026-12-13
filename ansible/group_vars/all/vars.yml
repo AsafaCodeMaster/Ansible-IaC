@@ -1,0 +1,4 @@
+---
+mgmt_user_home: "/home/vagrant"
+mgmt_deployments_dir: "{{ mgmt_user_home }}/deployments"
+mgmt_ansible_dir: "{{ mgmt_user_home }}/ansible"

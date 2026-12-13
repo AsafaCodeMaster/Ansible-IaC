@@ -1,0 +1,6 @@
+- name: Smoke test
+  hosts: "{{ target_host | default('web_service') }}"
+  become: yes
+
+  roles:
+  - 51-smoke-tests

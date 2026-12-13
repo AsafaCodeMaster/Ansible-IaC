@@ -1,0 +1,6 @@
+- name: Execution des diagnostics et controles d'infrastructure (Audit)
+  hosts: "{{ target_host | default('web_service') }}"
+  become: yes
+
+  roles:
+    - 21-audit-checks

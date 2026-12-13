@@ -1,0 +1,23 @@
+- name: Creation du repertoire racine de deploiement pour le projet
+  file:
+    path: "/opt/{{ app_name }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: '0755'
+
+- name: Creation des repertoires de stockage persistant pour les bases de donnees
+  file:
+    path: "/mnt/data/db/database-{{ app_name }}"
+    state: directory
+    owner: "{{ db_uid }}"
+    group: "{{ db_gid }}"
+    mode: '0700'
+
+- name: Securisation du point de montage glonal des bases de donnees
+  file:
+    path: /mnt/data/db
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: '0750'

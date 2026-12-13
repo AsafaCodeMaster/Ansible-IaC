@@ -1,0 +1,19 @@
+---
+# Role 60-dns-install : Installation de BIND9 et des outils d'administration DNS
+
+- name: Installer BIND9 et les paquets utilitaires DNS
+  ansible.builtin.apt:
+    name:
+      - bind9
+      - bind9-utils
+      - dnsutils
+    state: present
+  become: true
+
+- name: Verifier la presence de named-checkconf et dig
+  ansible.builtin.command:
+    cmd: "{{ item }}"
+  loop:
+    - which named-checkconf
+    - which dig
+  changed_when: false

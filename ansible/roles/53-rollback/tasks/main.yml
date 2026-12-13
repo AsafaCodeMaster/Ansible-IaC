@@ -1,0 +1,67 @@
+---
+# Rôle 53-rollback
+# Copie le tag "rollback" dans "version" (pour un service ou pour tous), écrit
+# config.yml puis relance le rôle de déploiement sur le noeud applicatif.
+#
+# Variables : app_name (obligatoire), rollback_service (optionnelle)
+
+- name: Charger la configuration de l'application {{ app_name }}
+  ansible.builtin.include_vars:
+    file: "{{ rollback_config_path }}"
+    name: rollback_config
+
+- name: Vérifier que la configuration contient des services
+  ansible.builtin.assert:
+    that:
+      - rollback_config.services is defined
+      - rollback_config.services | length > 0
+    fail_msg: "Aucun service défini dans {{ rollback_config_path }}"
+    quiet: true
+
+- name: Déterminer les services à restaurer
+  ansible.builtin.set_fact:
+    rollback_targets: "{{ [rollback_service] if rollback_service | length > 0 else rollback_config.services | list }}"
+
+- name: Vérifier que chaque service possède un tag de rollback
+  ansible.builtin.assert:
+    that:
+      - item in rollback_config.services
+      - rollback_config.services[item].rollback is defined
+      - rollback_config.services[item].rollback | string | length > 0
+    fail_msg: "Service '{{ item }}' inconnu ou sans tag 'rollback' dans {{ rollback_config_path }}"
+    quiet: true
+  loop: "{{ rollback_targets }}"
+
+# --- Modification "structurée" de la configuration, sans éditer le texte -----
+# On part de la configuration complète (toutes les clés sont conservées), puis
+# "combine" remplace uniquement services.<nom>.version, service par service.
+# Le point de départ est réinitialisé à chaque exécution du rôle.
+- name: Partir de la configuration actuelle
+  ansible.builtin.set_fact:
+    rollback_config_new: "{{ rollback_config }}"
+
+- name: Copier rollback vers version pour chaque service ciblé
+  ansible.builtin.set_fact:
+    rollback_config_new: >-
+      {{ rollback_config_new
+         | combine({'services': {item: {'version': rollback_config.services[item].rollback}}}, recursive=True) }}
+  loop: "{{ rollback_targets }}"
+  loop_control:
+    label: "{{ item }} : {{ rollback_config.services[item].version | default('?') }} -> {{ rollback_config.services[item].rollback }}"
+
+- name: Écrire config.yml avec les versions restaurées
+  ansible.builtin.copy:
+    dest: "{{ rollback_config_path }}"
+    content: "{{ rollback_config_new | to_nice_yaml(indent=2, sort_keys=False) }}"
+  delegate_to: localhost
+  become: true
+  run_once: true
+
+# Le rôle de déploiement doit lire les valeurs À JOUR : on recharge le fichier.
+- name: Recharger la configuration mise à jour
+  ansible.builtin.include_vars:
+    file: "{{ rollback_config_path }}"
+
+- name: Redéployer l'application {{ app_name }} avec la version restaurée
+  ansible.builtin.include_role:
+    name: 50-app-deployment

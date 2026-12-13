@@ -1,0 +1,19 @@
+- name: Mise a jour du cache de paquet
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Mise a niveau de tous les paquet system
+  apt:
+    upgrade: safe
+
+- name: Installation des utilitaires et outils essentiels
+  apt:
+    name:
+      - curl
+      - git
+      - ufw
+      - ca-certificates
+      - gnupg
+      - lsb-release
+    state: present

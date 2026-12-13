@@ -1,0 +1,26 @@
+// Options globales BIND9 gerees par Ansible
+
+acl "reseaux_autorises" {
+{% for net in dns_allowed_networks %}
+    {{ net }};
+{% endfor %}
+};
+
+options {
+    directory "/var/cache/bind";
+
+    recursion yes;
+    allow-query { reseaux_autorises; };
+    allow-recursion { reseaux_autorises; };
+    allow-transfer { none; };
+
+    forwarders {
+{% for fwd in dns_forwarders %}
+        {{ fwd }};
+{% endfor %}
+    };
+
+    dnssec-validation auto;
+    listen-on { 127.0.0.1; {{ dns_server_ip }}; };
+    listen-on-v6 { none; };
+};

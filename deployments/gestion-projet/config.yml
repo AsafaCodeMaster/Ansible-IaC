@@ -1,0 +1,20 @@
+app_name: gestion-projet
+registry_owner: asafacodemaster
+services:
+  db:
+    container: gestion-projet-postgres
+    port: 5432
+    backup_dir: /var/backups/gestion-projet/db
+    backend_service: backend
+  backend:
+    image: ghcr.io/asafacodemaster/apmf-gestion-de-projet-backend
+    version: sha-d44156d
+    rollback: sha-d44156d
+    port: 8000
+    health_endpoints: /admin/
+  frontend:
+    image: ghcr.io/asafacodemaster/apmf-gestion-de-projet-frontend
+    version: sha-5701eee
+    rollback: sha-5701eee
+    port: 5000
+    health_endpoints: /
